@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="en" class="antialiased">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pricing Prioritisation</title>
+<script src="https://cdn.tailwindcss.com?plugins="></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-database-compat.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  html, body { font-family: "Figtree", sans-serif; -webkit-font-smoothing: antialiased; }
+  .tabular-nums { font-variant-numeric: tabular-nums; }
+  .card { transition: box-shadow 150ms ease, border-color 150ms ease; }
+  .card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.08), 0 1px 3px rgba(0,0,0,0.04); }
+  .chip { transition: all 150ms ease; }
+  .animate-in { opacity: 0; animation: fadeInUp 300ms ease-out forwards; }
+  @keyframes fadeInUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  .scroll-soft::-webkit-scrollbar { width: 8px; }
+  .scroll-soft::-webkit-scrollbar-thumb { background: #756b574d; border-radius: 4px; }
+  .pick-btn { transition: all 150ms ease; }
+  .pick-btn:hover:not(.active):not(:disabled) { border-color: #090806ec; }
+  .pick-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .picked-card { background: #fffbe5; border-color: #e1e51a !important; }
+</style>
+</head>
+<body class="bg-[#f6f5f3] min-h-screen text-[#090806ec]">
+
+<!-- LANDING: select role -->
+<div id="landing" class="min-h-screen flex items-center justify-center p-6">
+  <div class="w-full max-w-[720px]">
+    <div class="text-center mb-8">
+      <div class="inline-flex w-12 h-12 mb-4">
+        <svg viewBox="0 0 220.5 220.5" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+          <path fill="#151515" d="m174.54,0H45.95C20.57,0,0,20.57,0,45.95v128.59c0,25.38,20.57,45.95,45.95,45.95h128.59c25.38,0,45.95-20.57,45.95-45.95V45.95c0-25.38-20.57-45.95-45.95-45.95ZM45.69,93.99s0,0-.01,0v-38.25c21.72,0,41.5,8.28,56.37,21.84-8.75,10.29-15.36,22.46-19.14,35.81-8.22-11.73-21.82-19.4-37.22-19.41Zm129.13,0s0,0-.01,0c-25.09,0-45.43,20.35-45.43,45.45v25.32h-38.25v-25.32h0c0-20.23,7.18-38.78,19.12-53.25h0c15.35-18.59,38.58-30.44,64.57-30.44v38.25Z"/>
+          <path fill="#dde048" d="m174.82,93.99s0,0-.01,0c-25.09,0-45.43,20.35-45.43,45.45v25.32h-38.25v-25.32h0c0-20.23,7.18-38.78,19.12-53.25h0c15.35-18.59,38.58-30.44,64.57-30.44v38.25Z"/>
+          <path fill="#fff" d="m45.69,93.99s0,0-.01,0v-38.25c21.72,0,41.5,8.28,56.37,21.84-8.75,10.29-15.36,22.46-19.14,35.81-8.22-11.73-21.82-19.4-37.22-19.41Z"/>
+        </svg>
+      </div>
+      <h1 class="text-[28px] leading-[36px] font-semibold mb-2 text-balance">Pricing Prioritisation</h1>
+      <p class="text-[15px] text-[#16140e8c] text-balance">Pick the <span class="font-semibold">10 most important features</span> for your country and submit by Wednesday EOD.</p>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-[#756b571a] p-6">
+      <h2 class="text-[13px] font-semibold uppercase tracking-[1.5px] text-[#16140e8c] mb-3">Which country are you representing?</h2>
+      <div id="country-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-6"></div>
+
+      <div class="border-t border-[#756b571a] pt-5">
+        <h2 class="text-[13px] font-semibold uppercase tracking-[1.5px] text-[#16140e8c] mb-3">Facilitator</h2>
+        <button id="role-facilitator" class="w-full text-left p-4 rounded-xl border border-[#756b571a] hover:bg-[#f6f5f3] transition">
+          <div class="font-semibold text-[14px] mb-1">I'm facilitating (Bernardo / Nicolo)</div>
+          <div class="text-[13px] text-[#16140e8c]">See aggregated results across all country leaders, sorted by number of picks.</div>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN APP (hidden until role selected) -->
+<div id="app" class="hidden">
+  <header class="bg-white border-b border-[#756b571a] sticky top-0 z-30">
+    <div class="max-w-[1400px] mx-auto px-6 py-3 flex items-center gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-8 h-8 flex items-center justify-center flex-shrink-0">
+          <svg viewBox="0 0 220.5 220.5" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+            <path fill="#151515" d="m174.54,0H45.95C20.57,0,0,20.57,0,45.95v128.59c0,25.38,20.57,45.95,45.95,45.95h128.59c25.38,0,45.95-20.57,45.95-45.95V45.95c0-25.38-20.57-45.95-45.95-45.95ZM45.69,93.99s0,0-.01,0v-38.25c21.72,0,41.5,8.28,56.37,21.84-8.75,10.29-15.36,22.46-19.14,35.81-8.22-11.73-21.82-19.4-37.22-19.41Zm129.13,0s0,0-.01,0c-25.09,0-45.43,20.35-45.43,45.45v25.32h-38.25v-25.32h0c0-20.23,7.18-38.78,19.12-53.25h0c15.35-18.59,38.58-30.44,64.57-30.44v38.25Z"/>
+            <path fill="#dde048" d="m174.82,93.99s0,0-.01,0c-25.09,0-45.43,20.35-45.43,45.45v25.32h-38.25v-25.32h0c0-20.23,7.18-38.78,19.12-53.25h0c15.35-18.59,38.58-30.44,64.57-30.44v38.25Z"/>
+            <path fill="#fff" d="m45.69,93.99s0,0-.01,0v-38.25c21.72,0,41.5,8.28,56.37,21.84-8.75,10.29-15.36,22.46-19.14,35.81-8.22-11.73-21.82-19.4-37.22-19.41Z"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-[15px] leading-[20px] font-semibold truncate">Pricing Prioritisation</h1>
+          <div id="role-line" class="text-[11px] leading-[14px] text-[#16140e8c]"></div>
+        </div>
+      </div>
+      <div class="flex-1"></div>
+      <div id="progress-badge" class="hidden items-center gap-2 text-[12px] text-[#16140e8c]"></div>
+      <button id="change-role-btn" class="px-3 py-1.5 text-[13px] font-medium text-[#16140e8c] hover:text-[#090806ec] transition">Change role</button>
+      <button id="export-btn" class="hidden px-4 py-1.5 rounded-lg bg-[#090806ec] text-white text-[13px] font-medium hover:bg-black transition">Export CSV</button>
+    </div>
+    <div id="filter-bar" class="max-w-[1400px] mx-auto px-6 pb-3 flex items-center gap-2 flex-wrap">
+      <span class="text-[11px] font-semibold uppercase tracking-[1.5px] text-[#16140e8c] mr-1">Category</span>
+      <div id="category-filters" class="flex gap-1.5 flex-wrap"></div>
+    </div>
+  </header>
+
+  <main id="main" class="max-w-[1400px] mx-auto px-6 py-6"></main>
+</div>
+
+<!-- Drawer -->
+<div id="drawer" class="fixed inset-0 z-40 hidden">
+  <div id="drawer-overlay" class="absolute inset-0 bg-black/30"></div>
+  <div id="drawer-panel" class="absolute right-0 top-0 h-full w-[540px] bg-white shadow-2xl overflow-y-auto scroll-soft p-6"></div>
+</div>
+
+<script>
+const FEATURES = [
+  {"id": 1, "category": "Pricing model", "feature": "TPV tiering (dynamic price thresholds)", "description": "Pricing should change dynamically based on merchant TPV. E.g. customer onboarded at 1% with 10k TPV — if they process 15k then the price drops to 0.8%, and if they only do 5k then it increases to 1.2%.", "countries": "All countries", "refs": "Nicolo Meoli DM with Bernardo Olinto, 2026-04-24 (item d: 'Include TPV tiering — price changes depending on tpv thresholds').", "notes": "Foundational pricing model change.", "priority": "High"},
+  {"id": 2, "category": "Pricing model", "feature": "Dynamic minimum fee", "description": "Minimum volume fee adjusts dynamically with expected TPV, instead of the fixed flat value used today.", "countries": "HR, HU, CZ/SK", "refs": "Breno Cavour feedback list shared 2026-04-22 via DM with Nicolo Meoli (item a: 'Dynamic pricing, start with dynamic minimum fee').", "notes": "Distinct from TPV tiering; can be built independently.", "priority": "High"},
+  {"id": 3, "category": "Pricing model", "feature": "Flat rate pricing", "description": "The customer pays a fixed fee for up to a specific TPV threshold and then they are charged a percentage. E.g. £50 up to 5,000 monthly TPV and then 1%.", "countries": "ES, potentially UK, IT", "refs": "Nicolo Meoli DM with Bernardo Olinto, 2026-04-24 (item c: 'We need to include flat rate — relevant for Spain and maybe other markets'); related to Nicolo message 2026-04-24: 'support proper IC+ or flat fee'.", "notes": "Enables competitive entry in southern European markets.", "priority": "High"},
+  {"id": 4, "category": "Pricing model", "feature": "Real IC++ (scheme fee passthrough, not predicted)", "description": "True IC++ pricing where interchange and card scheme fees are passed through as actually charged, not predicted. Today scheme fees are estimated, creating deviation risk vs. competitors passing through actual fees.", "countries": "HR, HU, CZ/SK", "refs": "Breno Cavour feedback 2026-04-22 (item b: 'Real IC++'); Nicolo Meoli in #pricing 2026-04-09 (responding to Branimir #3): 'card scheme fees are predicted because we do not yet have the tooling in place to calculate them in real time'.", "notes": "Depends on CSF automation. Backend engine work, not a v2 prototype concern.", "priority": "High"},
+  {"id": 5, "category": "Pricing model", "feature": "Improvement of CSF prediction", "description": "Today we predict one card scheme fee to be applied to all transactions. We will define more granularity without going all the way to predict a per-transaction rate (e.g. one for CNP debit, CNP credit, CP debit, CP credit).", "countries": "HR, HU, CZ/SK", "refs": "Breno Cavour feedback 2026-04-22 (item c: 'Automation of card scheme fees'); echoed in #mastercard-ic-calculation and Nicolo Meoli in #pricing, 2026-04-09.", "notes": "Backend engine work. Pre-req for Real IC++.", "priority": "High"},
+  {"id": 6, "category": "Pricing calculator new sale", "feature": "Company-level pricing (single legal entity)", "description": "Ability to create offers at the company level, with multi-store onboarding included.", "countries": "All countries", "refs": "Nicolo Meoli DM with Bernardo Olinto, 2026-04-24 (item e: 'Price at the company level vs the organisation level — should be 2 separate features'); Filip Kordić, #temp-pricing-calc-global-rollout, 2026-03-06.", "notes": "Core to v2.", "priority": "High"},
+  {"id": 7, "category": "Pricing calculator new sale", "feature": "Organisation-level pricing (linked entities)", "description": "Ability to create offers at the organisation level, covering multiple companies under the same legal entity.", "countries": "HR", "refs": "Filip Kordić, #temp-pricing-calc-global-rollout, 2026-03-06 (thread 1772801094.577599); Nicolo Meoli 2026-04-24 (item e: organisation-level as separate feature).", "notes": "Calculator must be company-agnostic. Needs alignment with IMO1 scope on multi-company.", "priority": "Medium"},
+  {"id": 9, "category": "Approval Flow", "feature": "Multi-MID approval routing", "description": "Today the approval flow only applies to the first store onboarded through the pricing calculator (at MID level). For multi-MID merchants, additional MIDs bypass approval, even though the offer is created at CID level. With company-level pricing, approval should happen once at the company level, using take rate as the main metric.", "countries": "HR", "refs": "Branimir Zorko list, #pricing, 2026-04-08 (item #4).", "notes": "Solved by v2 via company-level approval (take rate as main metric). Depends on Company-level pricing.", "priority": "High"},
+  {"id": 10, "category": "Offer management", "feature": "Edit existing offers", "description": "Offers are immutable today — any change requires creating a new offer from scratch. Users want to edit an existing offer (typo, rate adjustment) without losing history.", "countries": "IS, HU, CZ/SK, HR", "refs": "SPLAT-550 (Backlog; edit scope); Confluence IS 'Edit/Delete Offers' (Urgent); Branimir Zorko list, #pricing, 2026-04-08 (item #6); Adam Kubina, #pricing-calc-rollout-cz-sk, 2026-01-28.", "notes": "The new Sales App (IMO1 #25) solves this since offers live inside a lead.", "priority": "High"},
+  {"id": 12, "category": "Pricing calculator upsell", "feature": "Self-upsell of products (merchant)", "description": "Merchant adds additional products (terminals, ECOM, MOTO, PBL) to an existing store/company via the Business Portal/App, with pricing calculated automatically. No seller involvement required.", "countries": "All countries", "refs": "Nicolo Meoli DM with Bernardo Olinto, 2026-04-24 (item i); IMO1 #31; IMO1 #28.", "notes": "Direct dependency on IMO1 #31. Pricing calculator must expose self-serve pricing logic.", "priority": "High"},
+  {"id": 47, "category": "Pricing calculator upsell", "feature": "Self-upsell of stores (merchant)", "description": "Merchant adds a new store to an existing company via the Business Portal/App, with pricing calculated automatically and approval routed correctly. Expands the company structure without seller involvement.", "countries": "All countries", "refs": "Nicolo Meoli DM with Bernardo Olinto, 2026-04-24 (item k).", "notes": "Self-service counterpart to the assisted store upsell flow.", "priority": "High"},
+  {"id": 13, "category": "Pricing calculator upsell", "feature": "Assisted upsell of products", "description": "Seller-assisted flow to add products (terminals, ECOM, MOTO, PBL) to an existing merchant with pricing calculated in the calculator. Today the calculator only supports new-sale flows.", "countries": "All countries", "refs": "Nicolo Meoli DM with Bernardo Olinto, 2026-04-24 (item j); IMO1 #25 ('Revamped assisted upsell flow and pricing calculator').", "notes": "Direct dependency on IMO1 #25. A primary driver of v2 work.", "priority": "High"},
+  {"id": 14, "category": "Pricing calculator upsell", "feature": "Assisted upsell of stores", "description": "Seller-assisted flow to add a new store to an existing merchant, with pricing calculated per store under the company and approval routed correctly. Expands the company structure.", "countries": "All countries", "refs": "Nicolo Meoli DM with Bernardo Olinto, 2026-04-24 (item k).", "notes": "Assisted counterpart to the self-service store upsell flow.", "priority": "High"},
+  {"id": 15, "category": "Pricing calculator new sale", "feature": "EPOS pricing in calculator", "description": "Support EPOS (integrated point-of-sale) as a product/subscription priceable within the calculator.", "countries": "All countries (UK first)", "refs": "Nicolo Meoli DM with Bernardo Olinto, 2026-04-24 (item l: 'EPOS is not there'); IMO1 #29 (Teya POS onboarding).", "notes": "Interlocks with IMO1 #29. Significant for UK/growth markets.", "priority": "High"},
+  {"id": 16, "category": "Pricing calculator new sale", "feature": "DCC revenue share", "description": "Support DCC revenue-share offers where the merchant receives a share of DCC revenue. Today the calculator does not model merchant DCC revenue share at all.", "countries": "IS, HR", "refs": "Nicolo Meoli DM with Bernardo Olinto, 2026-04-24 (item g: 'DCC revenue share is not there'); SPLAT-526 (DCC Revenue Share).", "notes": "Paired with DCC flexible margin.", "priority": "High"},
+  {"id": 17, "category": "Pricing calculator new sale", "feature": "DCC flexible margin", "description": "Let sales adjust the DCC margin per offer instead of using a single global rate. Merchants want up to 4% markup configurability.", "countries": "IS, HR", "refs": "SPLAT-526; #proj-dcc-flexible-pricing: Humphrey Kelly PRD + Tech Plan (2026-02); Hafliði Sigurðarson 2026-04 (IS members waiting for 4% markup).", "notes": "Known gap in v2. High demand in IS and HR. v2 prototype has surcharge toggle only.", "priority": "High"},
+  {"id": 18, "category": "Retention", "feature": "Retention tool for CR and sales", "description": "A tool for Customer Relations and sales to calculate retention offers (repricing with guardrails) for at-risk merchants. Distinct from new-sale pricing.", "countries": "All countries", "refs": "Nicolo Meoli DM with Bernardo Olinto, 2026-04-24 (item h: 'Creating a retention tool for CR and sales to calculate retention offers').", "notes": "Pricing use case outside the current calculator scope; may need its own workflow.", "priority": "High"},
+  {"id": 19, "category": "Offer management", "feature": "Teya P&L visible to agent in offer", "description": "Show the agent Teya's full P&L on the offer (acquiring, POS rental, DCC, scheme, IC, interest on settlement delays). Gives the agent more ground to negotiate with the prospect and helps build trust during the conversation.", "countries": "PT", "refs": "Portugal request.", "notes": "v2 shows Teya take rate but full P&L breakdown still partial.", "priority": "High"},
+  {"id": 20, "category": "Approval Flow", "feature": "Fee deviation visibility on pending offers", "description": "Approvers should immediately see how far below minimum price a submitted offer is, as a % or bps deviation. Today only checks are Net Sales Revenue or manual TPV plug-ins.", "countries": "HU, HR", "refs": "David Schmidt (HU), #sales-stakeholders, 2026-04-13; Filip Kordić (HR), #temp-pricing-calc-global-rollout, 2026-03-06.", "notes": "Considered in v2 prototype.", "priority": "High"},
+  {"id": 21, "category": "Approval Flow", "feature": "Approval notification for seller", "description": "Notify the seller when their offer is approved or rejected. Today the only way to know is to check back office manually.", "countries": "UK, HU, HR", "refs": "IH-3558; Confluence SP2 'Missing notification to sellers and sales managers' (HU, High); Branimir Zorko list, #pricing, 2026-04-08 (item #5).", "notes": "In progress in existing calculator; included in v2.", "priority": "High"},
+  {"id": 22, "category": "Approval Flow", "feature": "Approval notification for sales manager", "description": "Notify the sales manager (approver) when an offer is assigned to them for review.", "countries": "UK, HU, HR", "refs": "IH-3558; Confluence SP2 'Missing notification to sellers and sales managers' (HU, High); Branimir Zorko list, #pricing, 2026-04-08 (item #5).", "notes": "In progress in existing calculator; included in v2.", "priority": "High"},
+  {"id": 23, "category": "Approval Flow", "feature": "AI offer analysis & approval recommendation for sales managers", "description": "AI analyses submitted offers against historical approvals, market benchmarks, and pricing policy, and gives the sales manager a recommendation (approve / do not approve). If 'do not approve', suggests the pricing at which the offer should be approved.", "countries": "All countries", "refs": "Bernardo Olinto feedback during Approval flow breakdown discussion with Nicolo Meoli, 2026-04-24.", "notes": "New item — not previously scoped. Related to Fee deviation visibility and Counteroffer flow.", "priority": "Medium"},
+  {"id": 24, "category": "Pricing calculator new sale", "feature": "Seasonal merchant pricing", "description": "Seasonal merchant pricing not set up correctly — dividing TPV by 12 months makes HR uncompetitive for merchants operating fewer than 6 months per year.", "countries": "HR", "refs": "Branimir Zorko list, #pricing, 2026-04-08 (item #7); Ivana Iseni GDM with Paulo Castro, 2026-02 (Mateo Lovrenčić model: divide by 6 months).", "notes": "Related to IMO1 #46 (Enhanced seasonality and one-off events declaration).", "priority": "High"},
+  {"id": 25, "category": "Offer management", "feature": "Visual presentation of offers to merchants", "description": "Improve how the offer is visually presented to the merchant — layout, branding, clarity of fee breakdown, professional appearance. Generated offer document today is hard to read and inconsistent.", "countries": "HR, HU, CZ/SK", "refs": "Breno Cavour feedback 2026-04-22 (item h: 'Visual presentation of offers to merchants').", "notes": "Within IMO1 scope; considered in Sales App and new registration flow.", "priority": "High"},
+  {"id": 26, "category": "Pricing calculator new sale", "feature": "Unblended offer customisation (per card brand / channel)", "description": "Enable individual rate negotiation for unblended offers, including AMEX & other scheme rates.", "countries": "UK, HU, CZ/SK", "refs": "Breno Cavour feedback 2026-04-22 (item e).", "notes": "v2 supports multi-rate; customisation depth per offer limited.", "priority": "Medium"},
+  {"id": 27, "category": "Pricing calculator new sale", "feature": "Annual vs. monthly TPV as input", "description": "Allow the agent to enter merchant TPV as either annual or monthly, with the calculator deriving the other figure. Today input is monthly-only, penalising seasonal merchants and forcing manual conversions.", "countries": "HR, HU, CZ/SK", "refs": "Breno Cavour feedback 2026-04-22 (item f).", "notes": "Related to but distinct from Seasonal merchant pricing.", "priority": "Medium"},
+  {"id": 28, "category": "Approval Flow", "feature": "Counteroffer flow (manager adjusts + sends back with note)", "description": "When an offer is close to acceptable thresholds, managers cannot formally adjust values or structure a counterproposal back to the agent.", "countries": "HU, CZ/SK", "refs": "Confluence SP2 'Allow managers to create counteroffers' (Sales Managers source).", "notes": "Solved in v2 — managers adjust and send back with a note.", "priority": "Medium"},
+  {"id": 29, "category": "Offer management", "feature": "Offer templates by segment", "description": "Pre-built offer templates for common merchant segments (hospitality, retail, e-com) to speed up high-volume low-value deals.", "countries": "HR, HU", "refs": "Bernardo Olinto DM with Tiago Loriato Simões, 2025-08.", "notes": "Sales App will enable sharing an offer directly with the prospect via email.", "priority": "Medium"},
+  {"id": 31, "category": "Approval Flow", "feature": "Requester field on Offers list", "description": "Make the offer requester clearly visible in the main offer view without opening details or history.", "countries": "HU, HR", "refs": "EPSSD-445; Confluence SP2 (HU sales teams); David Schmidt, #temp-pricing-calc-global-rollout, Oct 2025.", "notes": "Considered in v2 prototype for Back Office.", "priority": "Medium"},
+  {"id": 32, "category": "Approval Flow", "feature": "Missing fields in approval view", "description": "Add membership plan, offer name (e.g. Thrive), and seasonality to the detailed offers page in Back Office and Partner Portal.", "countries": "HU, HR", "refs": "Confluence SP2 'Missing fields in approval view' (Pricing team, medium).", "notes": "Considered in v2 prototype.", "priority": "Medium"},
+  {"id": 34, "category": "Pricing calculator new sale", "feature": "Upload statement during offer creation", "description": "Allow the agent to upload the merchant's previous-provider statement when building the offer, not only at approval. The statement is used to (1) pre-fill fields when creating a lead (volume, MCC, card mix, etc.), (2) support more accurate pricing and reduce back-and-forth, and (3) feed the AI offer analysis so it can give the sales manager a recommendation to approve or reject.", "countries": "All countries", "refs": "Nicolo Meoli DM with Bernardo Olinto, 2026-04-24 (item a: 'upload statement is there just as part of the approval flow but its not there as part of the offer creation').", "notes": "Distinct from the approval-view statement upload.", "priority": "Medium"},
+  {"id": 36, "category": "Pricing model", "feature": "PBL surcharge", "description": "Pay-by-Link (PBL) is not currently in the pricing calculator. Add it as a surcharge on top of the base rate, following the same model as MOTO.", "countries": "All countries", "refs": "Nicolo Meoli DM with Bernardo Olinto, 2026-04-24 (item f).", "notes": "Paired with MOTO in Nicolo's note.", "priority": "Medium"},
+  {"id": 37, "category": "Offer management", "feature": "Delete / void offers", "description": "Cannot delete or void a draft/expired offer. Drafts accumulate and clutter back office; users cannot clean up test offers.", "countries": "IS, HU, CZ/SK", "refs": "Confluence IS 'Edit/Delete Offers' (Urgent); Adam Kubina, #pricing-calc-rollout-cz-sk.", "notes": "Sales App solves this via closing/losing a lead.", "priority": "Medium"},
+  {"id": 38, "category": "Offer management", "feature": "Search through offers", "description": "No search/filter in the Offers tab. Slow to find a specific offer when onboarding multiple merchants.", "countries": "IS, HR", "refs": "Confluence IS (under Edit/Delete Offers block); Branimir Zorko list, #pricing, 2026-04-08 (item #8).", "notes": "New Sales App removes standalone Offers tab; offers live inside leads.", "priority": "Medium"},
+  {"id": 39, "category": "Pricing calculator new sale", "feature": "Bulk terminal rental reduction", "description": "Users need to change terminal rental pricing individually for each terminal. For merchants with multiple terminals this becomes tedious and error-prone. A design fix is needed — either a sensible default or a bulk edit across all selected terminals.", "countries": "CZ/SK, HR", "refs": "Confluence SP2 'Bulk terminal rental reduction' (Adam Kubina, CZ field); Branimir Zorko list, #pricing, 2026-04-08 (item #10).", "notes": "Considered in v2 prototype.", "priority": "Medium"},
+  {"id": 40, "category": "Pricing calculator new sale", "feature": "ECOM plugin — CNP fees not shown", "description": "When agents add a store with the ECOM plugin, CNP fees are already displayed for unblended pricing, and for blended pricing the CNP rate matches the blended rate. The gap is specifically for IC++ (dynamic rate) offers: the estimated ICF and CSC costs for CNP transactions are not shown.", "countries": "HR", "refs": "Branimir Zorko list, #pricing, 2026-04-08 (item #1); Ivana Iseni, #temp-pricing-calc-global-rollout.", "notes": "Gap specific to IC++ offers.", "priority": "Medium"},
+  {"id": 41, "category": "Pricing model", "feature": "E-commerce surcharges", "description": "Add a configurable surcharge on top of the blended fee for ECOM merchants using third-party e-commerce providers (e.g. Shopify, WooCommerce). Applies to all e-commerce providers, not just one.", "countries": "IS", "refs": "Confluence IS 'Shopify Fee' (Urgent, 2026-04-10 Sales Platform Office Hours).", "notes": "Generalised from the original Shopify-specific request.", "priority": "Medium"},
+  {"id": 42, "category": "Pricing calculator new sale", "feature": "Delayed delivery risk price suggestion", "description": "Calculator automatically applies a delayed-delivery-risk premium per business activity code without knowing the merchant's actual risk profile. Inflates suggested rate for non-shipping merchants (e.g. hotels).", "countries": "IS", "refs": "SPLAT-657 (Backlog; e.g. 3.96% blended for hotels); Confluence IS 'Delayed Delivery Risk Price Suggestion' (Urgent).", "notes": "IS-specific calibration of risk premium.", "priority": "Medium"},
+  {"id": 43, "category": "Pricing calculator new sale", "feature": "Virtual cards (ECOM)", "description": "Calculator does not allow the user to insert ecommerce virtual card volume, which bears significantly higher costs than regular ecommerce volume.", "countries": "IS", "refs": "Breno Cavour feedback 2026-04-22 (IS-specific item on virtual cards).", "notes": "Distinct from DCC items.", "priority": "Medium"},
+  {"id": 44, "category": "Offer management", "feature": "Sorting offers by TPV / requester / pricing", "description": "Request to enable sorting in the Offers list by TPV, requester, and pricing. The Offers screen will be deprecated with the new Sales App — offers will live inside leads, so this item is no longer needed in its original form.", "countries": "HU", "refs": "Confluence SP2 (HU sales teams, low); David Schmidt, #temp-pricing-calc-global-rollout, Oct 2025.", "notes": "Deprecated by new Sales App design.", "priority": "Low"},
+  {"id": 45, "category": "Pricing model", "feature": "Roll-out of contract in countries other than UK", "description": "Capability to onboard customers with contracts and use them as a pricing negotiation lever.", "countries": "All countries", "refs": "", "notes": "", "priority": "Medium"},
+  {"id": 46, "category": "Pricing calculator new sale", "feature": "Ability to negotiate terminal rent and PayOnce price", "description": "Ability to negotiate terminal rental fees and the PayOnce price within the calculator.", "countries": "All countries", "refs": "", "notes": "", "priority": "Medium"}
+];
+
+const CATEGORIES = ['Pricing model','Pricing calculator new sale','Pricing calculator upsell','Approval Flow','Offer management','Retention'];
+const CATEGORY_COLORS = {
+  'Pricing model':    { bg: '#E1D5E7', text: '#4A2C6A' },
+  'Pricing calculator new sale':         { bg: '#D5E8D4', text: '#2B5429' },
+  'Pricing calculator upsell':           { bg: '#FFF2CC', text: '#7A5E00' },
+  'Approval Flow':    { bg: '#F8CECC', text: '#8B1A12' },
+  'Offer management': { bg: '#DAE8FC', text: '#1E3A8A' },
+  'Retention':        { bg: '#E8E8E8', text: '#444' },
+};
+const COUNTRIES = [
+  { code: 'UK', label: 'United Kingdom' },
+  { code: 'HU', label: 'Hungary' },
+  { code: 'IS', label: 'Iceland' },
+  { code: 'CZ/SK', label: 'Czechia / Slovakia' },
+  { code: 'HR', label: 'Croatia' },
+  { code: 'PT', label: 'Portugal' },
+  { code: 'IT', label: 'Italy' },
+  { code: 'ES', label: 'Spain' },
+];
+const COUNTRY_CODES = COUNTRIES.map(c => c.code);
+const COUNTRY_COLORS = {
+  'UK': '#155dfc', 'HU': '#bb4d00', 'IS': '#497d00',
+  'CZ/SK': '#6d770d', 'HR': '#e7000b', 'PT': '#e17100',
+  'IT': '#5f4f30', 'ES': '#fbbf24'
+};
+
+// ---------- FIREBASE ----------
+const firebaseConfig = {
+  apiKey: "AIzaSyBJoMXuq2bXgyii_upZQUFKyOCL5Aed3HY",
+  authDomain: "teya-pricing-priorities.firebaseapp.com",
+  databaseURL: "https://teya-pricing-priorities-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "teya-pricing-priorities",
+  storageBucket: "teya-pricing-priorities.firebasestorage.app",
+  messagingSenderId: "142719708176",
+  appId: "1:142719708176:web:4cdf88ee9622d11255ae95"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+const rootRef = db.ref('/');
+
+const ROLE_KEY = 'prio-role-v6';
+const USER_KEY = 'prio-user-id-v1';
+const MAX_PICKS = 10;
+
+// Persistent userId so the same browser can re-claim its country
+function getUserId() {
+  let id = localStorage.getItem(USER_KEY);
+  if (!id) {
+    id = 'u-' + Math.random().toString(36).slice(2,10) + '-' + Date.now().toString(36);
+    localStorage.setItem(USER_KEY, id);
+  }
+  return id;
+}
+const USER_ID = getUserId();
+
+// State shape mirrors Firebase /
+// { picks: { "UK": { 1: true, ... } }, customFeatures: { keyId: {...} }, picksSubmissions: { "UK": {...} }, claims: { "UK": { userId, claimedAt } } }
+let role = loadRole();
+let state = { picks: {}, customFeatures: {}, submissions: {}, claims: {} };
+let categoryFilter = CATEGORIES.slice();
+let showOnlyMissing = false;
+let firstSnapshot = true;
+
+function loadRole() {
+  try { return JSON.parse(localStorage.getItem(ROLE_KEY) || 'null'); } catch(e) { return null; }
+}
+function saveRole(r) {
+  role = r;
+  if (r) localStorage.setItem(ROLE_KEY, JSON.stringify(r));
+  else localStorage.removeItem(ROLE_KEY);
+}
+
+// Subscribe to live updates
+rootRef.on('value', snap => {
+  const v = snap.val() || {};
+  state.picks = v.picks || {};
+  state.customFeatures = v.customFeatures || {};
+  state.submissions = v.picksSubmissions || {};
+  state.claims = v.claimsV2 || {};
+  // If our claimed country was released, drop our role
+  if (role && role.type === 'voter') {
+    const claim = state.claims[role.country];
+    if (!claim || claim.userId !== USER_ID) {
+      // no longer ours
+      saveRole(null);
+      showLanding();
+      return;
+    }
+  }
+  render();
+  firstSnapshot = false;
+});
+
+function customFeaturesArr() {
+  return Object.keys(state.customFeatures || {}).map(k => Object.assign({ _key: k }, state.customFeatures[k]));
+}
+function allFeatures() { return FEATURES.concat(customFeaturesArr()); }
+function isSubmitted(country) {
+  return !!(state.submissions && state.submissions[country]);
+}
+function markSubmitted(country) {
+  db.ref('/picksSubmissions/' + country).set({ submittedAt: Date.now(), pickCount: pickCount(country) });
+}
+function unsubmit(country) {
+  db.ref('/picksSubmissions/' + country).remove();
+}
+
+// Country claim helpers
+function claimCountry(country) {
+  return db.ref('/claimsV2/' + country).transaction(curr => {
+    if (curr && curr.userId && curr.userId !== USER_ID) return; // abort
+    return { userId: USER_ID, claimedAt: Date.now() };
+  }).then(res => {
+    if (!res.committed) throw new Error('Country already claimed');
+    return res.snapshot.val();
+  });
+}
+function releaseClaim(country) {
+  return db.ref('/claimsV2/' + country).remove();
+}
+function isClaimedByMe(country) {
+  return state.claims && state.claims[country] && state.claims[country].userId === USER_ID;
+}
+function isClaimedByOther(country) {
+  return state.claims && state.claims[country] && state.claims[country].userId && state.claims[country].userId !== USER_ID;
+}
+
+// Reset utility for testing — append ?reset=1 to URL
+if (new URLSearchParams(location.search).get('reset') === '1') {
+  if (confirm('Wipe all picks, custom features, submissions, and claims?')) {
+    Promise.all([
+      db.ref('/picks').remove(),
+      db.ref('/customFeatures').remove(),
+      db.ref('/picksSubmissions').remove(),
+      db.ref('/claimsV2').remove()
+    ]).then(() => {
+      saveRole(null);
+      localStorage.removeItem(USER_KEY);
+      location.href = location.pathname;
+    });
+  } else {
+    history.replaceState({}, '', location.pathname);
+  }
+}
+
+function addCustomFeature(payload) {
+  const ref = db.ref('/customFeatures').push();
+  const id = ref.key;
+  const f = {
+    id: id,
+    custom: true,
+    country: role.country,
+    category: payload.category,
+    feature: payload.feature,
+    description: payload.description,
+    countries: role.country,
+    ts: Date.now()
+  };
+  ref.set(f);
+  return f;
+}
+function updateCustomFeature(id, payload) {
+  db.ref('/customFeatures/' + id).update(payload);
+}
+function deleteCustomFeature(id) {
+  // remove the feature
+  db.ref('/customFeatures/' + id).remove();
+  // remove all picks for this feature across countries
+  Object.keys(state.picks || {}).forEach(c => {
+    if (state.picks[c] && state.picks[c][id] != null) {
+      db.ref('/picks/' + c + '/' + id).remove();
+    }
+  });
+}
+
+function isPicked(country, featureId) {
+  return !!(state.picks && state.picks[country] && state.picks[country][featureId]);
+}
+function pickCount(country) {
+  if (!state.picks || !state.picks[country]) return 0;
+  return Object.keys(state.picks[country]).filter(id => state.picks[country][id]).length;
+}
+function togglePick(country, featureId) {
+  const path = '/picks/' + country + '/' + featureId;
+  if (isPicked(country, featureId)) {
+    db.ref(path).remove();
+    return true;
+  }
+  if (pickCount(country) >= MAX_PICKS) {
+    return false; // limit reached
+  }
+  db.ref(path).set(true);
+  return true;
+}
+function pickTotal(featureId) {
+  let count = 0;
+  COUNTRY_CODES.forEach(c => { if (isPicked(c, featureId)) count++; });
+  return count;
+}
+
+// ---------- ADD-FEATURE MODAL ----------
+function openAddFeatureModal(existing) {
+  const overlay = document.createElement('div');
+  overlay.id = 'add-feature-modal';
+  overlay.className = 'fixed inset-0 z-50 flex items-center justify-center p-4';
+  overlay.innerHTML =
+    '<div class="absolute inset-0 bg-black/40"></div>' +
+    '<div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-[520px] p-6">' +
+      '<div class="flex items-start justify-between mb-4">' +
+        '<div>' +
+          '<h2 class="text-[18px] font-semibold mb-0.5">' + (existing ? 'Edit your feature' : 'Add a missing feature') + '</h2>' +
+          '<p class="text-[12px] text-[#16140e8c]">Suggest a feature your country needs that is not on the list.</p>' +
+        '</div>' +
+        '<button id="add-close" class="w-8 h-8 rounded-full hover:bg-[#f6f5f3] flex items-center justify-center">✕</button>' +
+      '</div>' +
+      '<div class="space-y-4">' +
+        '<div>' +
+          '<label class="text-[11px] font-semibold uppercase tracking-[1.5px] text-[#16140e8c] block mb-1.5">Category</label>' +
+          '<select id="add-category" class="w-full px-3 py-2 rounded-lg border border-[#756b5733] text-[14px]">' +
+            CATEGORIES.map(c => '<option value="' + c + '"' + (existing && existing.category === c ? ' selected' : '') + '>' + c + '</option>').join('') +
+          '</select>' +
+        '</div>' +
+        '<div>' +
+          '<label class="text-[11px] font-semibold uppercase tracking-[1.5px] text-[#16140e8c] block mb-1.5">Feature name</label>' +
+          '<input id="add-feature" type="text" maxlength="120" placeholder="e.g. Bulk discount on rentals" class="w-full px-3 py-2 rounded-lg border border-[#756b5733] text-[14px]" value="' + escapeHtml(existing ? existing.feature : '') + '">' +
+        '</div>' +
+        '<div>' +
+          '<label class="text-[11px] font-semibold uppercase tracking-[1.5px] text-[#16140e8c] block mb-1.5">Description</label>' +
+          '<textarea id="add-description" rows="4" maxlength="600" placeholder="Briefly describe what is needed and why" class="w-full px-3 py-2 rounded-lg border border-[#756b5733] text-[14px] resize-none">' + escapeHtml(existing ? (existing.description || '') : '') + '</textarea>' +
+        '</div>' +
+      '</div>' +
+      '<div class="flex items-center justify-between mt-6 gap-2">' +
+        (existing ? '<button id="add-delete" class="text-[13px] font-medium text-[#e7000b] hover:underline">Delete</button>' : '<span></span>') +
+        '<div class="flex gap-2">' +
+          '<button id="add-cancel" class="px-4 py-2 rounded-lg text-[13px] font-medium border border-[#756b5733] hover:bg-[#f6f5f3]">Cancel</button>' +
+          '<button id="add-save" class="px-4 py-2 rounded-lg bg-[#090806ec] text-white text-[13px] font-medium hover:bg-black">' + (existing ? 'Save' : 'Add feature') + '</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(overlay);
+  const close = () => overlay.remove();
+  document.getElementById('add-close').onclick = close;
+  document.getElementById('add-cancel').onclick = close;
+  if (existing) {
+    document.getElementById('add-delete').onclick = () => {
+      if (confirm('Delete this feature?')) { deleteCustomFeature(existing.id); close(); }
+    };
+  }
+  document.getElementById('add-save').onclick = () => {
+    const cat = document.getElementById('add-category').value;
+    const feat = document.getElementById('add-feature').value.trim();
+    const desc = document.getElementById('add-description').value.trim();
+    if (!feat) { alert('Please enter a feature name.'); return; }
+    if (existing) updateCustomFeature(existing.id, { category: cat, feature: feat, description: desc });
+    else addCustomFeature({ category: cat, feature: feat, description: desc });
+    close();
+  };
+}
+
+// ---------- LANDING ----------
+function renderLanding() {
+  const grid = document.getElementById('country-grid');
+  grid.innerHTML = '';
+  COUNTRIES.forEach(c => {
+    const claimedByMe = isClaimedByMe(c.code);
+    const claimedByOther = isClaimedByOther(c.code);
+    const btn = document.createElement('button');
+    let classes = 'p-3 rounded-xl border text-left transition';
+    if (claimedByMe) classes += ' bg-white border-[#090806ec]';
+    else if (claimedByOther) classes += ' bg-[#f6f5f3] border-[#756b571a] cursor-not-allowed opacity-60';
+    else classes += ' bg-white border-[#756b571a] hover:bg-[#f6f5f3]';
+    btn.className = classes;
+
+    let badge = '';
+    if (claimedByMe) badge = '<span class="ml-auto text-[10px] font-semibold px-1.5 py-0.5 rounded" style="background:#16a34a22; color:#15803d">Yours ✓</span>';
+    else if (claimedByOther) badge = '<span class="ml-auto text-[10px] font-semibold px-1.5 py-0.5 rounded" style="background:#f6f5f3; color:#211c1266">Taken</span>';
+
+    btn.innerHTML =
+      '<div class="flex items-center gap-2 mb-1">' +
+        '<span class="w-2 h-2 rounded-full" style="background:' + COUNTRY_COLORS[c.code] + '"></span>' +
+        '<span class="text-[13px] font-semibold">' + c.code + '</span>' +
+        badge +
+      '</div>' +
+      '<div class="text-[12px] text-[#16140e8c]">' + c.label + '</div>';
+
+    btn.disabled = claimedByOther;
+    btn.onclick = () => {
+      if (claimedByOther) return;
+      claimCountry(c.code).then(() => {
+        saveRole({ type: 'voter', country: c.code });
+        showApp();
+      }).catch(err => {
+        alert(c.label + ' was just claimed by another country leader. Please pick a different country.');
+        renderLanding();
+      });
+    };
+    grid.appendChild(btn);
+  });
+  document.getElementById('role-facilitator').onclick = () => { saveRole({ type: 'facilitator' }); showApp(); };
+}
+
+function showApp() {
+  document.getElementById('landing').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  render();
+}
+function showLanding() {
+  document.getElementById('landing').classList.remove('hidden');
+  document.getElementById('app').classList.add('hidden');
+}
+
+document.getElementById('change-role-btn').onclick = () => {
+  if (role && role.type === 'voter') {
+    if (!confirm('Release ' + role.country + '? Your picks are saved, but the country will become available for someone else to claim.')) return;
+    releaseClaim(role.country).then(() => {
+      saveRole(null);
+      showLanding();
+      renderLanding();
+    });
+  } else {
+    saveRole(null);
+    showLanding();
+    renderLanding();
+  }
+};
+
+document.getElementById('export-btn').onclick = () => {
+  const NL = String.fromCharCode(10);
+  const rows = [['#','Category','Feature','Source','Priority','Countries requesting','Picks (countries)', ...COUNTRY_CODES.map(c => c + ' picked'), 'Description']];
+  // Sort by pick total descending so the most-picked features appear first
+  const sortedForExport = allFeatures().slice().sort((a, b) => pickTotal(b.id) - pickTotal(a.id));
+  sortedForExport.forEach(f => {
+    const total = pickTotal(f.id);
+    rows.push([
+      f.id, f.category, f.feature,
+      f.custom ? ('Added by ' + (f.country || '')) : 'Original list',
+      f.priority || '', f.countries || '', total,
+      ...COUNTRY_CODES.map(c => isPicked(c, f.id) ? 'Y' : ''),
+      (f.description || '').split(NL).join(' ')
+    ]);
+  });
+  // Submission status row at the end
+  rows.push([]);
+  rows.push(['Submission status', '', '', '', '', '', '', ...COUNTRY_CODES.map(c => isSubmitted(c) ? 'Submitted ' + new Date(state.submissions[c].submittedAt).toLocaleString() : 'Not submitted'), '']);
+  const csv = rows.map(r => r.map(v => {
+    const s = String(v == null ? '' : v);
+    return /[",\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s;
+  }).join(',')).join(NL);
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'prioritisation-' + new Date().toISOString().slice(0,10) + '.csv';
+  a.click();
+};
+
+// ---------- RENDER ----------
+function render() {
+  // Always clean up the floating submit bar; voter view re-creates it as needed
+  const existingBar = document.getElementById('submit-bar');
+  if (existingBar) existingBar.remove();
+  const mainEl = document.getElementById('main');
+  if (mainEl) mainEl.style.paddingBottom = '';
+
+  if (!role) { renderLanding(); showLanding(); return; }
+  const roleLine = document.getElementById('role-line');
+  const progressBadge = document.getElementById('progress-badge');
+  const exportBtn = document.getElementById('export-btn');
+
+  if (role.type === 'voter') {
+    const color = COUNTRY_COLORS[role.country];
+    const label = (COUNTRIES.find(c => c.code === role.country) || {}).label || role.country;
+    const submitted = isSubmitted(role.country);
+    const submittedBadge = submitted ? ' <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold" style="background:#16a34a22; color:#15803d">Submitted ✓</span>' : '';
+    roleLine.innerHTML = '<span class="inline-flex items-center gap-1.5 flex-wrap"><span class="w-1.5 h-1.5 rounded-full" style="background:' + color + '"></span>Voting as <span class="font-semibold" style="color:' + color + '">' + label + '</span>' + submittedBadge + '</span>';
+    const done = pickCount(role.country);
+    const pct = MAX_PICKS ? Math.round(done / MAX_PICKS * 100) : 0;
+    progressBadge.innerHTML =
+      '<div class="flex items-center gap-2">' +
+        '<div class="text-[12px] tabular-nums"><span class="font-semibold">' + done + '</span> / ' + MAX_PICKS + ' picked</div>' +
+        '<div class="w-32 h-2 rounded-full bg-[#f6f5f3] overflow-hidden">' +
+          '<div class="h-full" style="width:' + pct + '%; background:' + color + '; transition: width 200ms ease"></div>' +
+        '</div>' +
+      '</div>';
+    progressBadge.classList.remove('hidden');
+    progressBadge.classList.add('flex');
+    exportBtn.classList.add('hidden');
+  } else {
+    roleLine.textContent = 'Facilitator view · aggregated results';
+    progressBadge.classList.add('hidden');
+    exportBtn.classList.remove('hidden');
+  }
+
+  renderFilters();
+  renderMain();
+}
+
+function renderFilters() {
+  const cf = document.getElementById('category-filters');
+  cf.innerHTML = '';
+  CATEGORIES.forEach(cat => {
+    const active = categoryFilter.includes(cat);
+    const btn = document.createElement('button');
+    btn.className = 'chip px-3 py-1 rounded-full text-[12px] font-medium border ' + (active ? 'border-transparent' : 'border-[#756b5733] text-[#16140e8c] bg-white');
+    if (active) { btn.style.background = CATEGORY_COLORS[cat].bg; btn.style.color = CATEGORY_COLORS[cat].text; }
+    btn.textContent = cat;
+    btn.onclick = () => {
+      const i = categoryFilter.indexOf(cat);
+      if (i >= 0) categoryFilter.splice(i, 1); else categoryFilter.push(cat);
+      render();
+    };
+    cf.appendChild(btn);
+  });
+}
+
+function renderMain() {
+  const main = document.getElementById('main');
+  main.innerHTML = '';
+  if (role.type === 'voter') renderVoterView(main);
+  else renderFacilitatorView(main);
+}
+
+// ---------- VOTER VIEW ----------
+function renderVoterView(root) {
+  const done = pickCount(role.country);
+
+  const hint = document.createElement('div');
+  hint.className = 'mb-5 bg-white rounded-xl border border-[#756b571a] p-4 flex items-start gap-4';
+  hint.innerHTML =
+    '<div class="flex-1 text-[13px] text-[#16140e8c]">' +
+      '<div class="font-semibold text-[#090806ec] mb-1">Pick your top ' + MAX_PICKS + '</div>' +
+      'Choose the <span class="font-semibold">' + MAX_PICKS + ' features that matter most</span> for your country. Click a feature to pick it, click again to un-pick. You can change your selection until Wednesday EOD. Missing something? Add it with the button on the right.' +
+    '</div>' +
+    '<button id="add-feature-btn" class="flex-shrink-0 px-3 py-2 rounded-lg bg-[#090806ec] text-white text-[13px] font-medium hover:bg-black transition flex items-center gap-1.5">' +
+      '<span class="text-[15px] leading-none">+</span> Add a feature' +
+    '</button>';
+  root.appendChild(hint);
+  document.getElementById('add-feature-btn').onclick = () => openAddFeatureModal(null);
+
+  // Filter toggle — show only my picks
+  if (done > 0) {
+    const filter = document.createElement('div');
+    filter.className = 'mb-4 flex items-center gap-2';
+    filter.innerHTML =
+      '<button id="toggle-missing" class="chip px-3 py-1.5 rounded-full text-[12px] font-medium border ' + (showOnlyMissing ? 'border-[#090806ec] bg-[#090806ec] text-white' : 'border-[#756b5733] bg-white text-[#16140e8c]') + '">' +
+        (showOnlyMissing ? 'Showing only my picks' : 'Show only my picks') +
+      '</button>';
+    root.appendChild(filter);
+    document.getElementById('toggle-missing').onclick = () => { showOnlyMissing = !showOnlyMissing; render(); };
+  } else {
+    showOnlyMissing = false;
+  }
+
+  CATEGORIES.forEach(cat => {
+    let inCat = allFeatures().filter(f => f.category === cat && categoryFilter.includes(cat));
+    if (showOnlyMissing) {
+      inCat = inCat.filter(f => isPicked(role.country, f.id));
+    }
+    if (inCat.length === 0) return;
+    const sec = document.createElement('section');
+    sec.className = 'mb-6';
+    const catColor = CATEGORY_COLORS[cat];
+    const header = document.createElement('div');
+    header.className = 'flex items-center gap-3 mb-3 px-1';
+    header.innerHTML =
+      '<span class="inline-block px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-[1.5px]" style="background:' + catColor.bg + '; color:' + catColor.text + '">' + cat + '</span>' +
+      '<span class="text-[13px] text-[#16140e8c] tabular-nums">' + inCat.length + '</span>';
+    sec.appendChild(header);
+    const grid = document.createElement('div');
+    grid.className = 'grid gap-2';
+    inCat.forEach(f => grid.appendChild(renderVoterCard(f)));
+    sec.appendChild(grid);
+    root.appendChild(sec);
+  });
+
+  // Submit bar (sticky at bottom of content)
+  renderSubmitBar(root);
+}
+
+function renderSubmitBar(root) {
+  const done = pickCount(role.country);
+  const missing = MAX_PICKS - done;
+  const submitted = isSubmitted(role.country);
+  const ready = done === MAX_PICKS;
+
+  // Remove any prior sticky bar and add bottom padding to main so cards aren't hidden behind it
+  const existing = document.getElementById('submit-bar');
+  if (existing) existing.remove();
+  const main = document.getElementById('main');
+  if (main) main.style.paddingBottom = '140px';
+
+  const wrap = document.createElement('div');
+  wrap.id = 'submit-bar';
+  wrap.className = 'fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-[#756b571a] shadow-[0_-4px_16px_rgba(0,0,0,0.04)]';
+  const bar = document.createElement('div');
+  bar.className = 'max-w-[1400px] mx-auto px-6 py-4 flex items-center gap-4 flex-wrap';
+  wrap.appendChild(bar);
+  let leftHtml;
+  if (submitted) {
+    const ts = new Date(state.submissions[role.country].submittedAt).toLocaleString();
+    leftHtml =
+      '<div class="flex-1">' +
+        '<div class="flex items-center gap-2 mb-1">' +
+          '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold" style="background:#16a34a22; color:#15803d">Submitted ✓</span>' +
+          '<span class="text-[13px] text-[#16140e8c]">' + ts + '</span>' +
+        '</div>' +
+        '<div class="text-[13px]">Thanks! You can still change your picks until Wednesday EOD. If you change anything, re-submit.</div>' +
+      '</div>';
+  } else if (ready) {
+    leftHtml =
+      '<div class="flex-1">' +
+        '<div class="text-[15px] font-semibold mb-0.5">You\'re ready to submit ✓</div>' +
+        '<div class="text-[13px] text-[#16140e8c]">' + MAX_PICKS + ' / ' + MAX_PICKS + ' picks selected. Submit when you want — you can still edit until Wednesday EOD.</div>' +
+      '</div>';
+  } else if (done === 0) {
+    leftHtml =
+      '<div class="flex-1">' +
+        '<div class="text-[15px] font-semibold mb-0.5">Pick ' + MAX_PICKS + ' features to get started</div>' +
+        '<div class="text-[13px] text-[#16140e8c]">Your picks save automatically. You have until Wednesday EOD.</div>' +
+      '</div>';
+  } else {
+    leftHtml =
+      '<div class="flex-1">' +
+        '<div class="text-[15px] font-semibold mb-0.5">' + missing + ' more to pick</div>' +
+        '<div class="text-[13px] text-[#16140e8c]">' + done + ' / ' + MAX_PICKS + ' selected. Pick ' + missing + ' more to submit — you have until Wednesday EOD.</div>' +
+      '</div>';
+  }
+
+  let rightHtml;
+  if (submitted) {
+    rightHtml =
+      '<div class="flex gap-2">' +
+        '<button id="resubmit-btn" class="px-4 py-2 rounded-lg bg-[#090806ec] text-white text-[13px] font-medium hover:bg-black' + (ready ? '' : ' opacity-50 cursor-not-allowed') + '"' + (ready ? '' : ' disabled') + '>Re-submit</button>' +
+        '<button id="unsubmit-btn" class="px-4 py-2 rounded-lg bg-white text-[#16140e8c] text-[13px] font-medium border border-[#756b5733] hover:bg-[#f6f5f3]">Unsubmit</button>' +
+      '</div>';
+  } else {
+    rightHtml =
+      '<button id="submit-btn" class="px-5 py-2.5 rounded-lg ' + (ready ? 'bg-[#090806ec] text-white hover:bg-black' : 'bg-[#f6f5f3] text-[#211c1266] cursor-not-allowed') + ' text-[14px] font-semibold"' + (ready ? '' : ' disabled') + '>Submit picks</button>';
+  }
+
+  bar.innerHTML = leftHtml + rightHtml;
+  document.body.appendChild(wrap);
+
+  const subBtn = document.getElementById('submit-btn');
+  if (subBtn) subBtn.onclick = () => openSubmitConfirm();
+  const reBtn = document.getElementById('resubmit-btn');
+  if (reBtn && ready) reBtn.onclick = () => openSubmitConfirm(true);
+  const unBtn = document.getElementById('unsubmit-btn');
+  if (unBtn) unBtn.onclick = () => {
+    if (confirm('Unsubmit your picks? You can resubmit anytime before Wednesday EOD.')) {
+      unsubmit(role.country);
+    }
+  };
+}
+
+function openSubmitConfirm(isResubmit) {
+  const done = pickCount(role.country);
+  const overlay = document.createElement('div');
+  overlay.className = 'fixed inset-0 z-50 flex items-center justify-center p-4';
+  overlay.innerHTML =
+    '<div class="absolute inset-0 bg-black/40"></div>' +
+    '<div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-[460px] p-6">' +
+      '<h2 class="text-[18px] font-semibold mb-1">' + (isResubmit ? 'Re-submit your picks?' : 'Submit your picks?') + '</h2>' +
+      '<p class="text-[13px] text-[#16140e8c] mb-5">You picked <span class="font-semibold">' + done + '</span> features as the most important for ' + role.country + '. You can come back and edit until Wednesday EOD.</p>' +
+      '<div class="flex justify-end gap-2">' +
+        '<button id="confirm-cancel" class="px-4 py-2 rounded-lg text-[13px] font-medium border border-[#756b5733] hover:bg-[#f6f5f3]">Cancel</button>' +
+        '<button id="confirm-submit" class="px-4 py-2 rounded-lg bg-[#090806ec] text-white text-[13px] font-medium hover:bg-black">' + (isResubmit ? 'Re-submit' : 'Submit') + '</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(overlay);
+  const close = () => overlay.remove();
+  document.getElementById('confirm-cancel').onclick = close;
+  document.getElementById('confirm-submit').onclick = () => {
+    markSubmitted(role.country);
+    close();
+  };
+}
+
+function renderVoterCard(f) {
+  const picked = isPicked(role.country, f.id);
+  const atLimit = pickCount(role.country) >= MAX_PICKS;
+  const card = document.createElement('div');
+  let cardCls = 'card bg-white rounded-xl border p-4 animate-in grid gap-3 ';
+  if (picked) cardCls += 'picked-card';
+  else if (f.custom) cardCls += 'border-dashed border-[#090806ec]/30';
+  else cardCls += 'border-[#756b571a]';
+  card.className = cardCls;
+  card.style.gridTemplateColumns = '1fr auto';
+  const catColor = CATEGORY_COLORS[f.category];
+  const countries = (f.countries || '').split(',').map(c => c.trim()).filter(Boolean);
+  const isMyCustom = f.custom && f.country === role.country;
+
+  const left = document.createElement('div');
+  left.className = 'min-w-0 cursor-pointer';
+  const customBadge = f.custom
+    ? '<span class="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded" style="background:#e1e51a33; color:#5a6500">+ Added' + (f.country ? ' by ' + escapeHtml(f.country) : '') + '</span>'
+    : '';
+  left.innerHTML =
+    '<div class="flex items-center gap-2 mb-1 flex-wrap">' +
+      '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-[1px]" style="background:' + catColor.bg + '; color:' + catColor.text + '">' + f.category + '</span>' +
+      customBadge +
+      (f.custom ? '' : countries.slice(0, 8).map(c => {
+        const color = COUNTRY_COLORS[c] || '#555';
+        const isMine = c === role.country;
+        return '<span class="text-[10px] font-medium px-1.5 py-0.5 rounded ' + (isMine ? 'ring-1' : '') + '" style="color:' + color + '; background:' + color + '14; ' + (isMine ? 'box-shadow: 0 0 0 1px ' + color : '') + '">' + escapeHtml(c) + '</span>';
+      }).join('')) +
+      (isMyCustom ? '<button class="edit-custom-btn text-[11px] text-[#16140e8c] hover:text-[#090806ec] underline ml-1">Edit</button>' : '') +
+    '</div>' +
+    '<h3 class="text-[14px] leading-[20px] font-semibold mb-1">' + escapeHtml(f.feature) + '</h3>' +
+    '<p class="text-[13px] leading-[18px] text-[#16140e8c]">' + escapeHtml(f.description || '') + '</p>';
+  left.addEventListener('click', () => openDrawer(f));
+  if (isMyCustom) {
+    setTimeout(() => {
+      const eb = left.querySelector('.edit-custom-btn');
+      if (eb) eb.onclick = (e) => { e.stopPropagation(); openAddFeatureModal(f); };
+    }, 0);
+  }
+
+  const right = document.createElement('div');
+  right.className = 'flex items-center';
+  const btn = document.createElement('button');
+  const myColor = COUNTRY_COLORS[role.country];
+  btn.className = 'pick-btn px-4 py-2.5 rounded-lg text-[13px] font-semibold border min-w-[120px] flex items-center justify-center gap-1.5';
+  if (picked) {
+    btn.style.background = myColor; btn.style.color = 'white'; btn.style.borderColor = myColor;
+    btn.innerHTML = '<span>✓</span> Picked';
+    btn.title = 'Click to un-pick';
+  } else if (atLimit) {
+    btn.style.background = 'white'; btn.style.color = '#211c1266'; btn.style.borderColor = '#756b5733';
+    btn.textContent = 'Pick';
+    btn.disabled = true;
+    btn.title = 'You\'ve picked your ' + MAX_PICKS + ' — un-pick one to choose this instead';
+  } else {
+    btn.style.background = 'white'; btn.style.color = '#090806ec'; btn.style.borderColor = '#090806ec';
+    btn.textContent = 'Pick';
+    btn.title = 'Add to my top ' + MAX_PICKS;
+  }
+  btn.onclick = e => {
+    e.stopPropagation();
+    const ok = togglePick(role.country, f.id);
+    if (!ok) {
+      flashLimitToast();
+    }
+  };
+  right.appendChild(btn);
+  card.appendChild(left);
+  card.appendChild(right);
+  return card;
+}
+
+function flashLimitToast() {
+  let t = document.getElementById('limit-toast');
+  if (t) t.remove();
+  t = document.createElement('div');
+  t.id = 'limit-toast';
+  t.className = 'fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg bg-[#090806ec] text-white text-[13px] font-medium shadow-lg';
+  t.textContent = 'You\'ve already picked ' + MAX_PICKS + '. Un-pick one to choose another.';
+  document.body.appendChild(t);
+  setTimeout(() => { if (t && t.parentNode) t.remove(); }, 2200);
+}
+
+// ---------- FACILITATOR VIEW ----------
+function renderFacilitatorView(root) {
+  // Summary bar
+  const summary = document.createElement('div');
+  summary.className = 'mb-5 bg-white rounded-xl border border-[#756b571a] p-4 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-9 gap-3 text-center';
+  const totalFeatures = allFeatures().length;
+  const customCount = customFeaturesArr().length;
+  summary.innerHTML = '<div><div class="text-[11px] uppercase tracking-[1.5px] text-[#211c1266] font-semibold">Features</div><div class="text-[22px] font-semibold tabular-nums mt-1">' + totalFeatures + '</div>' + (customCount ? '<div class="text-[11px] text-[#211c1266] tabular-nums">' + customCount + ' added</div>' : '') + '</div>' +
+    COUNTRY_CODES.map(c => {
+      const color = COUNTRY_COLORS[c];
+      const picks = pickCount(c);
+      const submitted = isSubmitted(c);
+      const statusBadge = submitted
+        ? '<div class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold mt-1" style="background:#16a34a22; color:#15803d">Submitted ✓</div>'
+        : picks === MAX_PICKS
+          ? '<div class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold mt-1" style="background:#fff7e6; color:#a05a00">Ready, not submitted</div>'
+          : picks === 0
+            ? '<div class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold mt-1" style="background:#f6f5f3; color:#211c1266">Not started</div>'
+            : '<div class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold mt-1" style="background:#f6f5f3; color:#211c1266">' + (MAX_PICKS - picks) + ' to pick</div>';
+      return '<div><div class="text-[11px] uppercase tracking-[1.5px] font-semibold" style="color:' + color + '">' + c + '</div>' +
+        '<div class="text-[22px] font-semibold tabular-nums mt-1">' + picks + '</div>' +
+        '<div class="text-[11px] text-[#211c1266] tabular-nums">' + picks + ' / ' + MAX_PICKS + ' picked</div>' +
+        statusBadge + '</div>';
+    }).join('');
+  root.appendChild(summary);
+
+  // Claims management
+  const claimsBar = document.createElement('div');
+  claimsBar.className = 'mb-5 bg-white rounded-xl border border-[#756b571a] p-4';
+  const claimedCountries = COUNTRY_CODES.filter(c => state.claims && state.claims[c]);
+  const unclaimedCountries = COUNTRY_CODES.filter(c => !(state.claims && state.claims[c]));
+  claimsBar.innerHTML =
+    '<div class="flex items-center justify-between mb-2 flex-wrap gap-2">' +
+      '<div class="text-[11px] font-semibold uppercase tracking-[1.5px] text-[#16140e8c]">Country claims · ' + claimedCountries.length + ' / ' + COUNTRY_CODES.length + '</div>' +
+      '<div class="text-[11px] text-[#211c1266]">Click ✕ to release a country and free it up for someone else.</div>' +
+    '</div>' +
+    '<div class="flex flex-wrap gap-2">' +
+      COUNTRY_CODES.map(c => {
+        const color = COUNTRY_COLORS[c];
+        const claimed = state.claims && state.claims[c];
+        if (claimed) {
+          const ts = new Date(claimed.claimedAt).toLocaleString();
+          return '<div class="inline-flex items-center gap-1.5 px-2 py-1 rounded text-[12px] font-medium border" style="border-color:' + color + '; background:' + color + '14; color:' + color + '" title="Claimed ' + ts + '">' +
+            c + '<button class="release-claim-btn ml-1 w-4 h-4 rounded hover:bg-white/40 inline-flex items-center justify-center text-[11px]" data-country="' + c + '" title="Release claim">✕</button></div>';
+        }
+        return '<div class="inline-flex items-center gap-1 px-2 py-1 rounded text-[12px] font-medium border border-[#756b5733] bg-white text-[#211c1266]">' + c + ' <span class="text-[10px] text-[#211c1266]">free</span></div>';
+      }).join('') +
+    '</div>';
+  root.appendChild(claimsBar);
+  claimsBar.querySelectorAll('.release-claim-btn').forEach(btn => {
+    btn.onclick = () => {
+      const c = btn.dataset.country;
+      if (confirm('Release ' + c + '? The country leader will lose access and another leader can claim it.')) {
+        releaseClaim(c);
+      }
+    };
+  });
+
+  // Sort options
+  const sortBar = document.createElement('div');
+  sortBar.className = 'flex items-center gap-2 mb-3';
+  const isIdSort = window.__sortMode === 'id';
+  sortBar.innerHTML =
+    '<span class="text-[11px] font-semibold uppercase tracking-[1.5px] text-[#16140e8c]">Sort</span>' +
+    '<button id="sort-score" class="chip px-3 py-1 rounded-full text-[12px] font-medium border ' + (isIdSort ? 'border-[#756b5733] bg-white text-[#16140e8c]' : 'border-[#090806ec] bg-[#090806ec] text-white') + '">By picks</button>' +
+    '<button id="sort-id" class="chip px-3 py-1 rounded-full text-[12px] font-medium border ' + (isIdSort ? 'border-[#090806ec] bg-[#090806ec] text-white' : 'border-[#756b5733] bg-white text-[#16140e8c]') + '">By list order</button>';
+  root.appendChild(sortBar);
+
+  const list = document.createElement('div');
+  list.className = 'grid gap-2';
+  const visible = allFeatures().filter(f => categoryFilter.includes(f.category));
+  const sorted = isIdSort
+    ? visible.slice().sort((a, b) => {
+        const an = typeof a.id === 'number' ? a.id : 9999;
+        const bn = typeof b.id === 'number' ? b.id : 9999;
+        return an - bn;
+      })
+    : visible.slice().sort((a, b) => pickTotal(b.id) - pickTotal(a.id));
+
+  sorted.forEach((f, i) => list.appendChild(renderResultCard(f, i + 1)));
+  root.appendChild(list);
+
+  document.getElementById('sort-score').onclick = () => { window.__sortMode = 'score'; render(); };
+  document.getElementById('sort-id').onclick = () => { window.__sortMode = 'id'; render(); };
+}
+
+function renderResultCard(f, rank) {
+  const total = pickTotal(f.id);
+  const card = document.createElement('div');
+  card.className = 'card bg-white rounded-xl border border-[#756b571a] p-4 animate-in grid gap-3';
+  card.style.gridTemplateColumns = '44px 1fr auto';
+  const catColor = CATEGORY_COLORS[f.category];
+
+  const rankEl = document.createElement('div');
+  rankEl.className = 'flex items-center justify-center';
+  rankEl.innerHTML = '<span class="text-[22px] font-semibold text-[#211c1266] tabular-nums">' + rank + '</span>';
+
+  const mid = document.createElement('div');
+  mid.className = 'min-w-0 cursor-pointer';
+  const idChip = f.custom
+    ? '<span class="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded" style="background:#e1e51a33; color:#5a6500">+ Added' + (f.country ? ' by ' + escapeHtml(f.country) : '') + '</span>'
+    : '<span class="text-[11px] text-[#211c1266] tabular-nums">#' + f.id + '</span>';
+  mid.innerHTML =
+    '<div class="flex items-center gap-2 mb-1 flex-wrap">' +
+      '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-[1px]" style="background:' + catColor.bg + '; color:' + catColor.text + '">' + f.category + '</span>' +
+      idChip +
+    '</div>' +
+    '<h3 class="text-[14px] leading-[20px] font-semibold mb-1">' + escapeHtml(f.feature) + '</h3>' +
+    '<div class="flex gap-1 mt-2">' +
+      COUNTRY_CODES.map(c => {
+        const v = isPicked(c, f.id);
+        const color = COUNTRY_COLORS[c];
+        const bg = v ? color : '#f6f5f3';
+        const fg = v ? 'white' : '#211c1266';
+        const bd = v ? color : '#756b5733';
+        return '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold border" style="background:' + bg + '; color:' + fg + '; border-color:' + bd + '">' +
+          c + '<span class="tabular-nums">' + (v ? '✓' : '—') + '</span></span>';
+      }).join('') +
+    '</div>';
+  mid.onclick = () => openDrawer(f);
+
+  const right = document.createElement('div');
+  right.className = 'flex flex-col items-center justify-center min-w-[64px]';
+  right.innerHTML =
+    '<div class="px-3 py-2 rounded-lg bg-[#e1e51a] text-[#29320c] text-[18px] font-semibold tabular-nums">' + total + '</div>' +
+    '<div class="text-[10px] text-[#211c1266] mt-1">' + (total === 1 ? 'pick' : 'picks') + '</div>';
+
+  card.appendChild(rankEl);
+  card.appendChild(mid);
+  card.appendChild(right);
+  return card;
+}
+
+// ---------- DRAWER ----------
+function openDrawer(f) {
+  const panel = document.getElementById('drawer-panel');
+  const catColor = CATEGORY_COLORS[f.category];
+  const countries = (f.countries || '').split(',').map(c => c.trim()).filter(Boolean);
+  const total = pickTotal(f.id);
+
+  let scoreBlock = '';
+  if (role.type === 'voter') {
+    const picked = isPicked(role.country, f.id);
+    const atLimit = pickCount(role.country) >= MAX_PICKS;
+    const myColor = COUNTRY_COLORS[role.country];
+    let btnStyle, btnLabel, btnDisabled;
+    if (picked) {
+      btnStyle = 'background:' + myColor + '; color:white; border-color:' + myColor;
+      btnLabel = '✓ Picked · click to un-pick';
+      btnDisabled = '';
+    } else if (atLimit) {
+      btnStyle = 'background:white; color:#211c1266; border-color:#756b5733';
+      btnLabel = 'Pick — un-pick another first';
+      btnDisabled = ' disabled';
+    } else {
+      btnStyle = 'background:white; color:#090806ec; border-color:#090806ec';
+      btnLabel = 'Pick for my top ' + MAX_PICKS;
+      btnDisabled = '';
+    }
+    scoreBlock =
+      '<div class="mb-5"><div class="text-[11px] font-semibold uppercase tracking-[1.5px] text-[#211c1266] mb-2">My pick · ' + role.country + '</div>' +
+      '<button id="drawer-pick-btn" class="w-full py-3 rounded-lg text-[14px] font-semibold border transition" style="' + btnStyle + '"' + btnDisabled + '>' + btnLabel + '</button>' +
+      '<div class="text-[11px] text-[#211c1266] mt-2">' + pickCount(role.country) + ' / ' + MAX_PICKS + ' picked overall</div></div>';
+  } else {
+    // facilitator: show all country picks
+    scoreBlock =
+      '<div class="mb-5"><div class="text-[11px] font-semibold uppercase tracking-[1.5px] text-[#211c1266] mb-2">Picked by</div>' +
+      '<div class="bg-white border border-[#756b571a] rounded-lg p-3 space-y-2">' +
+        COUNTRY_CODES.map(c => {
+          const v = isPicked(c, f.id);
+          const color = COUNTRY_COLORS[c];
+          return '<div class="flex items-center justify-between"><span class="text-[13px] font-medium">' + c + '</span>' +
+            '<span class="text-[13px] tabular-nums font-semibold" style="color:' + (v ? color : '#211c1266') + '">' + (v ? '✓ Picked' : '—') + '</span></div>';
+        }).join('') +
+      '</div></div>';
+  }
+
+  const idChip = f.custom
+    ? '<span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-1 rounded" style="background:#e1e51a33; color:#5a6500">+ Added' + (f.country ? ' by ' + escapeHtml(f.country) : '') + '</span>'
+    : (role.type === 'facilitator' ? '<span class="text-[12px] text-[#211c1266] tabular-nums">#' + f.id + '</span>' : '');
+  panel.innerHTML =
+    '<div class="flex items-start justify-between gap-3 mb-4">' +
+      '<div class="flex items-center gap-2">' +
+        '<span class="inline-block px-2 py-1 rounded-full text-[11px] font-semibold uppercase tracking-[1px]" style="background:' + catColor.bg + '; color:' + catColor.text + '">' + f.category + '</span>' +
+        idChip +
+      '</div>' +
+      '<button id="drawer-close" class="w-8 h-8 rounded-full hover:bg-[#f6f5f3] flex items-center justify-center">✕</button>' +
+    '</div>' +
+    '<h2 class="text-[22px] leading-[30px] font-semibold mb-3 text-balance">' + escapeHtml(f.feature) + '</h2>' +
+    '<p class="text-[14px] leading-[20px] text-[#16140e8c] mb-5 text-pretty">' + escapeHtml(f.description || '') + '</p>' +
+
+    '<div class="grid grid-cols-2 gap-3 mb-5">' +
+      '<div class="bg-[#f6f5f3] rounded-lg p-3"><div class="text-[11px] font-semibold uppercase tracking-[1.5px] text-[#211c1266] mb-1">Picks</div><div class="text-[14px] font-medium tabular-nums">' + total + ' ' + (total === 1 ? 'country' : 'countries') + '</div></div>' +
+      '<div class="bg-[#f6f5f3] rounded-lg p-3"><div class="text-[11px] font-semibold uppercase tracking-[1.5px] text-[#211c1266] mb-1">First-pass priority</div><div class="text-[14px] font-medium">' + (f.priority || '—') + '</div></div>' +
+    '</div>' +
+
+    scoreBlock +
+
+    '<div class="mb-5"><div class="text-[11px] font-semibold uppercase tracking-[1.5px] text-[#211c1266] mb-2">Countries requesting</div>' +
+    '<div class="flex flex-wrap gap-1">' +
+      countries.map(c => { const color = COUNTRY_COLORS[c] || '#555'; return '<span class="text-[12px] font-medium px-2 py-1 rounded" style="color:' + color + '; background:' + color + '14">' + escapeHtml(c) + '</span>'; }).join('') +
+    '</div></div>' +
+
+    '';
+
+  document.getElementById('drawer').classList.remove('hidden');
+  document.getElementById('drawer-close').onclick = closeDrawer;
+  document.getElementById('drawer-overlay').onclick = closeDrawer;
+  const pickBtn = document.getElementById('drawer-pick-btn');
+  if (pickBtn) {
+    pickBtn.addEventListener('click', () => {
+      const ok = togglePick(role.country, f.id);
+      if (!ok) flashLimitToast();
+      else openDrawer(f);
+    });
+  }
+}
+function closeDrawer() { document.getElementById('drawer').classList.add('hidden'); }
+
+function escapeHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// Init
+renderLanding();
+if (role) showApp();
+</script>
+</body>
+</html>
